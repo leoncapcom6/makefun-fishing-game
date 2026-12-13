@@ -44,6 +44,62 @@ function sky(ctx, light, t) {
   return s;
 }
 
+// Layered backdrop: two mountain ridges and lit cloud banks behind the
+// treeline, birds heading home — depth the flat sky never had.
+function backdrop(ctx, light, t) {
+  const ridge = (base, amp, seed, color) => {
+    ctx.fillStyle = color;
+    ctx.beginPath(); ctx.moveTo(0, HORIZON);
+    for (let x = 0; x <= W; x += 64) {
+      const y = base - Math.abs(Math.sin(x * 0.004 + seed)) * amp
+        - ((x * 29 + seed * 7) % 37);
+      ctx.lineTo(x, y);
+    }
+    ctx.lineTo(W, HORIZON); ctx.closePath(); ctx.fill();
+  };
+  if (light !== 'night') {
+    ridge(HORIZON - 96, 74, 3, 'rgba(74,64,104,.55)');
+    ridge(HORIZON - 52, 52, 11, 'rgba(52,58,88,.72)');
+  } else {
+    ridge(HORIZON - 96, 74, 3, 'rgba(24,34,62,.8)');
+    ridge(HORIZON - 52, 52, 11, 'rgba(16,26,48,.9)');
+  }
+  // Cloud banks catching the low light, undersides in shadow.
+  const cloud = (cx, cy, s, lit) => {
+    ctx.fillStyle = lit;
+    for (const [dx, dy, r] of [[-70, 6, 34], [-30, -8, 44], [22, -12, 50], [70, 2, 36], [0, 8, 46]]) {
+      ctx.beginPath();
+      ctx.ellipse(cx + dx * s, cy + dy * s, r * 1.7 * s, r * 0.52 * s, 0, 0, 7);
+      ctx.fill();
+    }
+  };
+  const drift = Math.sin(t * 0.05) * 12;
+  if (light === 'dusk' || light === 'dawn') {
+    cloud(300 + drift, 118, 1, 'rgba(122,66,88,.75)');
+    cloud(310 + drift, 106, 0.92, 'rgba(240,150,105,.5)');
+    cloud(1010 - drift, 84, 0.8, 'rgba(110,62,92,.7)');
+    cloud(1018 - drift, 74, 0.72, 'rgba(245,170,115,.45)');
+    cloud(660 + drift * 0.5, 58, 0.62, 'rgba(96,58,96,.6)');
+  } else if (light === 'day') {
+    cloud(300 + drift, 110, 1, 'rgba(255,255,255,.85)');
+    cloud(1000 - drift, 80, 0.8, 'rgba(255,255,255,.75)');
+  }
+  // Birds: two-stroke wings crossing the light.
+  if (light !== 'night') {
+    ctx.strokeStyle = 'rgba(26,30,48,.8)'; ctx.lineWidth = 2.6; ctx.lineCap = 'round';
+    for (let i = 0; i < 7; i++) {
+      const bx = 470 + i * 58 + Math.sin(t * 0.4 + i) * 6;
+      const by = 128 - (i % 3) * 26 + Math.cos(t * 1.6 + i * 2) * 4;
+      const flap = Math.sin(t * 7 + i * 1.7) * 5;
+      ctx.beginPath();
+      ctx.moveTo(bx - 13, by - flap);
+      ctx.quadraticCurveTo(bx - 4, by + 3, bx, by);
+      ctx.quadraticCurveTo(bx + 4, by + 3, bx + 13, by - flap);
+      ctx.stroke();
+    }
+  }
+}
+
 function treeline(ctx, light) {
   ctx.fillStyle = light === 'day' ? '#2f5d4c' : '#16283a';
   ctx.beginPath(); ctx.moveTo(0, HORIZON);
@@ -107,12 +163,31 @@ function dockAndAngler(ctx, state, rodTip) {
   ctx.fillStyle = '#6e5136'; ctx.fillRect(252, 398, 150, 30);
   ctx.fillStyle = '#f4e6c8'; ctx.font = 'bold 17px Georgia, serif'; ctx.textAlign = 'center';
   ctx.fillText(SPOTS[state.spotId].name.toUpperCase(), 327, 419);
-  // Creel bucket with today's fish tails.
+  // Creel bucket with today's fish tails poking out of the top.
+  ctx.fillStyle = '#8fae6d';
+  for (const [tx, tilt] of [[116, -0.5], [134, 0.15], [148, 0.6]]) {
+    ctx.save(); ctx.translate(tx, 444); ctx.rotate(tilt);
+    ctx.beginPath();
+    ctx.moveTo(0, 0); ctx.lineTo(-9, -24); ctx.quadraticCurveTo(0, -16, 9, -24);
+    ctx.closePath(); ctx.fill(); ctx.restore();
+  }
   ctx.fillStyle = '#7a4a2b';
   ctx.beginPath(); ctx.moveTo(96, 486); ctx.lineTo(106, 440); ctx.lineTo(152, 440); ctx.lineTo(162, 486);
   ctx.closePath(); ctx.fill();
   ctx.strokeStyle = '#5d3820'; ctx.lineWidth = 3;
   ctx.beginPath(); ctx.moveTo(100, 462); ctx.lineTo(158, 462); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(103, 475); ctx.lineTo(155, 475); ctx.stroke();
+  // Hanging lantern on the sign post, lit for the dusk shift.
+  const lampGlow = ctx.createRadialGradient(300, 392, 2, 300, 392, 74);
+  lampGlow.addColorStop(0, 'rgba(255,196,96,.75)');
+  lampGlow.addColorStop(1, 'rgba(255,196,96,0)');
+  ctx.fillStyle = lampGlow; ctx.fillRect(222, 314, 156, 156);
+  ctx.strokeStyle = '#2c1f13'; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.moveTo(305, 402); ctx.lineTo(300, 384); ctx.stroke();
+  ctx.fillStyle = '#ffd98a'; ctx.fillRect(291, 384, 18, 22);
+  ctx.strokeStyle = '#3a2a16'; ctx.lineWidth = 2.4;
+  ctx.strokeRect(291, 384, 18, 22);
+  ctx.beginPath(); ctx.moveTo(288, 384); ctx.lineTo(300, 374); ctx.lineTo(312, 384); ctx.stroke();
 
   // The angler: a still silhouette, hat brim, rod raised.
   const ax = 238, ay = 486;
@@ -166,6 +241,7 @@ export function waterPoint(distance) {
 export function drawScene(ctx, state, cast, fight, t) {
   const light = lightOf(state.clockMin);
   const s = sky(ctx, light, t);
+  backdrop(ctx, light, t);
   treeline(ctx, light);
   water(ctx, s, light, t);
 
@@ -188,6 +264,30 @@ export function drawScene(ctx, state, cast, fight, t) {
     ctx.stroke();
   }
 
+  // Lily pads with two blooms anchoring the foreground corners.
+  const pad = (x, y, r, bloom) => {
+    ctx.fillStyle = 'rgba(38,84,58,.92)';
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.arc(x, y, r, 0.5, 5.9);
+    ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = 'rgba(140,200,150,.5)'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(x, y, r * 0.72, 0.7, 5.6); ctx.stroke();
+    if (bloom) {
+      ctx.fillStyle = '#f2a7c3';
+      for (let i = 0; i < 5; i++) {
+        const a = (i / 5) * Math.PI * 2;
+        ctx.beginPath();
+        ctx.ellipse(x + Math.cos(a) * 9, y - 6 + Math.sin(a) * 4, 9, 5, a, 0, 7);
+        ctx.fill();
+      }
+      ctx.fillStyle = '#ffd34d';
+      ctx.beginPath(); ctx.arc(x, y - 6, 5, 0, 7); ctx.fill();
+    }
+  };
+  pad(150, 668, 52, true); pad(248, 692, 38, false); pad(84, 700, 34, false);
+  pad(1128, 676, 48, true); pad(1036, 698, 34, false); pad(1206, 700, 36, false);
+
   // The line, the bobber, the fish — criterion 1 lives here.
   let target = null;
   if (fight) {
@@ -195,6 +295,11 @@ export function drawScene(ctx, state, cast, fight, t) {
     const leapArc = Math.sin(Math.min(1, fight.leap) * Math.PI);
     const fx = p.x, fy = p.y - leapArc * 150;
     target = { x: fx - 60, y: fy - 10 }; // hook at the mouth
+    // The fish's shadow on the water sells the height of the leap.
+    ctx.fillStyle = 'rgba(6,18,28,.4)';
+    ctx.beginPath();
+    ctx.ellipse(p.x, p.y + 14, 120 + fight.kg * 7, 17, 0, 0, 7);
+    ctx.fill();
     splash(ctx, p.x, p.y + 6, 1 + fight.kg / 9, t);
     const size = 150 + Math.min(190, fight.kg * 16);
     const flash = fight.surgeFor > 0 ? 0.2 + Math.sin(t * 26) * 0.12 : 0;

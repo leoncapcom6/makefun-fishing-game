@@ -39,19 +39,43 @@ export function drawFish(ctx, species, x, y, len, angle = 0, flip = false, flash
   if (flip) ctx.scale(-1, 1);
   if (species.rarity === 3) { ctx.shadowColor = 'rgba(255,150,50,.9)'; ctx.shadowBlur = len * 0.08; }
 
-  // Tail: a forked fan behind the peduncle.
+  // Tail: a forked fan behind the peduncle, veined with fin rays.
   ctx.fillStyle = b.fin;
   ctx.beginPath();
   ctx.moveTo(-len * 0.38, 0);
   ctx.lineTo(-len * (0.38 + 0.22 * b.tail), -h * 0.95);
   ctx.quadraticCurveTo(-len * 0.46, 0, -len * (0.38 + 0.22 * b.tail), h * 0.95);
   ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = 'rgba(15,25,20,.45)'; ctx.lineWidth = Math.max(1, len * 0.006);
+  for (let i = -3; i <= 3; i++) {
+    ctx.beginPath();
+    ctx.moveTo(-len * 0.39, 0);
+    ctx.quadraticCurveTo(-len * 0.5, i * h * 0.16,
+      -len * (0.38 + 0.2 * b.tail), i * h * 0.3);
+    ctx.stroke();
+  }
 
-  // Dorsal fin.
+  // Dorsal fin with rays, plus anal and pelvic fins under the belly.
+  ctx.fillStyle = b.fin;
   ctx.beginPath();
   ctx.moveTo(-len * 0.12, -h * 0.42);
   ctx.quadraticCurveTo(len * 0.02, -h * (species.arch === 'grayling' ? 1.25 : 0.85), len * 0.16, -h * 0.4);
   ctx.closePath(); ctx.fill();
+  ctx.beginPath(); // anal fin
+  ctx.moveTo(-len * 0.3, h * 0.3);
+  ctx.quadraticCurveTo(-len * 0.18, h * 0.78, -len * 0.04, h * 0.44);
+  ctx.closePath(); ctx.fill();
+  ctx.beginPath(); // pelvic fin
+  ctx.moveTo(len * 0.02, h * 0.46);
+  ctx.quadraticCurveTo(len * 0.1, h * 0.82, len * 0.18, h * 0.42);
+  ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = 'rgba(15,25,20,.4)';
+  for (let i = 0; i < 4; i++) {
+    ctx.beginPath();
+    ctx.moveTo(-len * 0.08 + i * len * 0.06, -h * 0.44);
+    ctx.lineTo(-len * 0.04 + i * len * 0.055, -h * 0.72);
+    ctx.stroke();
+  }
 
   // Body: nose sharpness follows the archetype's snout.
   const noseX = len * (0.34 + b.snout * 0.16);
@@ -62,9 +86,17 @@ export function drawFish(ctx, species, x, y, len, angle = 0, flip = false, flash
   ctx.quadraticCurveTo(len * 0.1, h * 0.62, noseX, 0);
   ctx.closePath();
   const grad = ctx.createLinearGradient(0, -h / 2, 0, h / 2);
-  grad.addColorStop(0, b.body); grad.addColorStop(0.72, b.body); grad.addColorStop(1, b.belly);
+  grad.addColorStop(0, b.fin); grad.addColorStop(0.34, b.body);
+  grad.addColorStop(0.78, b.body); grad.addColorStop(1, b.belly);
   ctx.fillStyle = grad; ctx.fill();
   ctx.shadowBlur = 0;
+  // Wet rim light along the back — the fish reads slick, not flat.
+  ctx.strokeStyle = 'rgba(255,240,200,.55)';
+  ctx.lineWidth = Math.max(1.4, len * 0.012); ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(noseX - len * 0.06, -h * 0.1);
+  ctx.quadraticCurveTo(len * 0.1, -h * 0.6, -len * 0.36, -h * 0.17);
+  ctx.stroke();
 
   // Flank pattern, clipped to the body.
   ctx.save(); ctx.clip();
@@ -94,6 +126,23 @@ export function drawFish(ctx, species, x, y, len, angle = 0, flip = false, flash
       ctx.stroke();
     }
   }
+  // Scale sheen: overlapping arcs catching the light down the flank,
+  // and a dashed lateral line the species is identified by.
+  ctx.strokeStyle = 'rgba(255,248,220,.28)';
+  ctx.lineWidth = Math.max(1, len * 0.007);
+  for (let r = 0; r < 3; r++) for (let i = 0; i < 8; i++) {
+    ctx.beginPath();
+    ctx.arc(-len * 0.32 + i * len * 0.085 + (r % 2) * len * 0.04,
+      -h * 0.28 + r * h * 0.27, len * 0.045, 0.3, 2.8);
+    ctx.stroke();
+  }
+  ctx.strokeStyle = 'rgba(18,28,22,.5)';
+  ctx.setLineDash([len * 0.03, len * 0.022]);
+  ctx.beginPath();
+  ctx.moveTo(-len * 0.4, -h * 0.02);
+  ctx.quadraticCurveTo(0, h * 0.06, noseX - len * 0.16, -h * 0.04);
+  ctx.stroke();
+  ctx.setLineDash([]);
   if (flash > 0) { ctx.fillStyle = `rgba(255,255,255,${flash * 0.75})`; ctx.fillRect(-len / 2, -h, len, h * 2); }
   ctx.restore();
 
@@ -105,11 +154,39 @@ export function drawFish(ctx, species, x, y, len, angle = 0, flip = false, flash
   ctx.strokeStyle = 'rgba(20,30,25,.4)'; ctx.lineWidth = Math.max(1, len * 0.008);
   ctx.beginPath(); ctx.arc(len * 0.2, 0, h * 0.42, -1.1, 1.1); ctx.stroke();
 
-  // Eye.
+  // Open jaw for the spear-snouted hunters: mouth line + needle teeth,
+  // so a pike on the line looks like it can take your lure apart.
+  if (b.snout > 0.8) {
+    ctx.strokeStyle = 'rgba(15,22,18,.75)';
+    ctx.lineWidth = Math.max(1.4, len * 0.01);
+    ctx.beginPath();
+    ctx.moveTo(noseX, h * 0.02);
+    ctx.quadraticCurveTo(noseX - len * 0.14, h * 0.16, noseX - len * 0.24, h * 0.1);
+    ctx.stroke();
+    ctx.fillStyle = '#f6efdc';
+    for (let i = 0; i < 5; i++) {
+      const tx = noseX - len * (0.03 + i * 0.045);
+      const ty = h * (0.05 + i * 0.02);
+      ctx.beginPath();
+      ctx.moveTo(tx, ty); ctx.lineTo(tx - len * 0.012, ty);
+      ctx.lineTo(tx - len * 0.006, ty + h * 0.09);
+      ctx.closePath(); ctx.fill();
+    }
+  }
+  // Nostril pit ahead of the eye.
+  ctx.fillStyle = 'rgba(15,22,18,.6)';
+  ctx.beginPath();
+  ctx.arc(noseX - len * 0.055, -h * 0.12, Math.max(1, len * 0.009), 0, 7);
+  ctx.fill();
+
+  // Eye: amber iris, dark pupil, catchlight.
+  const ex = noseX - len * 0.11, ey = -h * 0.14, er = Math.max(2.4, len * 0.03);
+  ctx.fillStyle = '#d99a2b';
+  ctx.beginPath(); ctx.arc(ex, ey, er, 0, 7); ctx.fill();
   ctx.fillStyle = '#10181d';
-  ctx.beginPath(); ctx.arc(noseX - len * 0.11, -h * 0.14, Math.max(1.6, len * 0.02), 0, 7); ctx.fill();
-  ctx.fillStyle = 'rgba(255,255,255,.9)';
-  ctx.beginPath(); ctx.arc(noseX - len * 0.115, -h * 0.17, Math.max(0.7, len * 0.008), 0, 7); ctx.fill();
+  ctx.beginPath(); ctx.arc(ex, ey, er * 0.55, 0, 7); ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,.95)';
+  ctx.beginPath(); ctx.arc(ex - er * 0.3, ey - er * 0.35, er * 0.28, 0, 7); ctx.fill();
 
   // Whiskers for the bottom-dwellers.
   if (b.whiskers) {
